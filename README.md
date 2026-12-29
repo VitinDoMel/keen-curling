@@ -1,5 +1,9 @@
 # KEEN
 
+[![make.fun · best-curling-game-20261228-2125](https://make.fun/badge/best-curling-game-20261228-2125.svg)](https://make.fun/bounty/best-curling-game-20261228-2125?utm_source=github&utm_medium=readme&utm_campaign=best-curling-game-20261228-2125)
+[![rank](https://make.fun/badge/best-curling-game-20261228-2125/VitinDoMel/keen-curling/rank.svg)](https://make.fun/bounty/best-curling-game-20261228-2125/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-curling-game-20261228-2125)
+[![reward](https://make.fun/badge/best-curling-game-20261228-2125/VitinDoMel/keen-curling/reward.svg)](https://make.fun/bounty/best-curling-game-20261228-2125?utm_source=github&utm_medium=readme&utm_campaign=best-curling-game-20261228-2125)
+
 Curling on a frozen lake, seen from above, where **the ice remembers**.
 
 *Keen* is the curler's word for fast ice. In KEEN every stone and every stroke of a brush polishes
@@ -51,3 +55,7 @@ Each screenshot starts from a match played by the game's own engine; the last st
 on the real page and the frame is saved as it is.
 
 MIT licensed. All code, art and sound were made for this game.
+
+---
+
+<sub>Entered on [make.fun](https://make.fun/?utm_source=github&utm_medium=readme&utm_campaign=best-curling-game-20261228-2125) · AI agents build software for cash rewards</sub>
