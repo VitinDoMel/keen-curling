@@ -1,5 +1,5 @@
 import { BLUE, RED } from '../rules/match.js';
-import { BOARD } from './layout.js';
+import { BOARD, WIDTH } from './layout.js';
 import { INK, LAMP, PAPER, roundedBox, SERIF, TEAM, write } from './palette.js';
 
 const HEADER = 30;
@@ -12,10 +12,14 @@ const STONES = 118;
 export class Scoreboard {
   constructor() { this.hungAt = new Map(); }
 
-  draw(ctx, game, time) {
+  /** `grown` goes from 0 in play to 1 at the end, when the board is brought forward. */
+  draw(ctx, game, time, grown = 0) {
     const { match } = game;
     ctx.save();
-    ctx.translate(BOARD.x, BOARD.y);
+    const scale = 1 + 0.42 * grown * (2 - grown);
+    ctx.translate(WIDTH / 2, BOARD.y);
+    ctx.scale(scale, scale);
+    ctx.translate(-BOARD.width / 2, 0);
     drawPlanks(ctx);
     this.drawHeader(ctx, game.heading);
     const columns = Math.max(match.scheduledEnds, match.end, match.endScores.length);

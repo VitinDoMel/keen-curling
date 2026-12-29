@@ -1,3 +1,5 @@
+import { dayName, goalFor } from '../play/lastStone.js';
+import { bookLine } from './book.js';
 import { LEVELS, OPPONENTS } from '../skip/opponents.js';
 
 const LENGTHS = [
@@ -41,6 +43,7 @@ export class Menus {
       element('p', { className: 'tagline' }, 'Curling on lake ice that remembers. Every stone and every sweep polishes a line, and the line stays until the end is over.'),
       element('div', { className: 'stack' },
         button('Play a match', () => this.open('setup'), 'main'),
+        button(['Today\'s last stone', element('small', {}, bookLine(this.settings.book, dayName()))], actions.lastStone),
         button('Learn in four stones', actions.learn),
         button('Practice ice', actions.practice),
         button('Two players, one keyboard', () => actions.play({ players: 2 })),
@@ -91,7 +94,8 @@ export class Menus {
       element('label', { className: 'dial' }, 'Volume', volume),
       element('div', { className: 'row' },
         toggle('Sound', !settings.muted, (on) => { settings.muted = !on; actions.settingsChanged(); }),
-        toggle('Show the read on the ice', settings.showRead, (on) => { settings.showRead = on; actions.settingsChanged(); })),
+        toggle('Show the read on the ice', settings.showRead, (on) => { settings.showRead = on; actions.settingsChanged(); }),
+        toggle('Light drawing', settings.light, (on) => { settings.light = on; actions.settingsChanged(); })),
       element('h3', {}, 'Keys'),
       keyList([
         ['Mouse, or W and S', 'move the broom'],
@@ -125,11 +129,27 @@ export class Menus {
     );
   }
 
+  /** After the day's stone: how it went, what the book says, and another go. */
+  lastStone({ made, need, tie, book }) {
+    const title = made ? (book.firstTry ? 'Made it, first try' : 'Made it') : tie ? 'A tie is not enough' : 'Not that one';
+    const note = made
+      ? 'A new stone lies ready tomorrow. Everybody gets the same one.'
+      : `${goalFor(need)} The ice is put back just as it was.`;
+    return card(
+      element('h2', {}, title),
+      element('p', { className: 'book' }, `${bookLine(book, book.day)}.`),
+      element('p', {}, note),
+      element('div', { className: 'row' },
+        button(made ? 'Throw it again' : 'Try again', this.actions.restart, 'main'),
+        button('Home', this.actions.leave)),
+    );
+  }
+
   goBack() {
     if (this.name === 'options') this.open(this.backTo, { match: this.pausedMatch });
     else if (this.name === 'setup') this.open('title');
     else if (this.name === 'pause') this.actions.resume();
-    else if (this.name === 'result') this.actions.leave();
+    else if (this.name === 'result' || this.name === 'lastStone') this.actions.leave();
   }
 
   /** A row of buttons of which one is pressed. */
@@ -159,6 +179,7 @@ const card = (...children) => element('section', { className: 'card' }, ...child
 
 function button(label, action, className = '') {
   const node = element('button', { type: 'button', className }, label);
+  if (Array.isArray(label)) node.replaceChildren(...label);
   node.addEventListener('click', () => action());
   return node;
 }

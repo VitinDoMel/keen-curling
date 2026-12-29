@@ -28,6 +28,7 @@ button.main:hover { background: #dd3a36; }
 button[aria-pressed="true"] { background: var(--paper); color: var(--ink); border-color: var(--lamp); }
 .skips { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .skips button { display: grid; gap: 3px; }
+.stack small { display: block; font-size: 14px; font-weight: 400; opacity: .8; }
 .skips small { font-weight: 400; font-size: 14px; line-height: 1.35; opacity: .85; }
 .keys { display: grid; grid-template-columns: auto 1fr; gap: 7px 16px; margin: 0 0 14px; }
 .keys dt { font-weight: 700; color: var(--lamp); }

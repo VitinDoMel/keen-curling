@@ -1,6 +1,7 @@
 // Takes the screenshots. Each one starts from a real match played by the game's own engine up to
 // one stone; that position is put on the page's ice and the stone is thrown there.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { serveGame } from '../serve.ts';
 import { openPage } from './browser.mjs';
 import { playMatch } from './rehearse.mjs';
@@ -35,6 +36,9 @@ function positionBefore({ seed, end, thrown, skips = ['ines', 'fen'] }) {
 async function stage(position, scene) {
   const { keen } = globalThis;
   const unpack = (text) => new Float32Array(Uint8Array.from(atob(text), (letter) => letter.charCodeAt(0)).buffer);
+  // The hidden browser draws without a graphics card; the pictures still show the full drawing.
+  keen.pace = { step: 0, note: () => false };
+  keen.chooseDetail();
   keen.menus.close();
   keen.start({ players: 1, opponent: scene.skips?.[1] ?? 'fen', level: 'club', seed: 1 });
   const { game, view } = keen;
@@ -58,7 +62,7 @@ async function stage(position, scene) {
   view.hud.message = null;
   const seen = () => {
     const stone = game.delivered;
-    if (scene.moment === 'over') return game.phase === 'over' && game.phaseTime > 0.5;
+    if (scene.moment === 'over') return game.phase === 'over' && game.phaseTime > 2.4;
     if (scene.moment === 'count') return game.phase === 'count' && game.phaseTime > 1;
     if (scene.moment.moving) {
       const flying = game.match.stones.filter((other) => Math.hypot(other.vx, other.vy) > 0.3).length;
@@ -77,7 +81,7 @@ async function stage(position, scene) {
     keen.input.mouseDown = (scene.sweep ?? []).some(([from, to]) => x >= from && x <= to);
     keen.tick(1 / 60);
   }
-  if (scene.moment !== 'over') freeze();
+  freeze();
   return `${game.phase} at ${game.delivered.x.toFixed(2)}, ${game.delivered.y.toFixed(2)} score ${game.match.total(0)}-${game.match.total(1)}`;
 }
 
@@ -87,7 +91,7 @@ async function photograph(scene, address, folder) {
   try {
     await page.until('globalThis.keen?.menus.name === "title"');
     console.log(scene.name, await page.evaluate(`(${stage})(${JSON.stringify(position)}, ${JSON.stringify(scene)})`));
-    await page.wait(scene.moment === 'over' ? 2600 : 500);
+    await page.wait(500);
     let picture;
     for (let quality = 95; quality >= 60; quality -= 3) {
       picture = await page.shot('jpeg', quality);
@@ -103,7 +107,7 @@ async function photograph(scene, address, folder) {
 const folder = process.argv[2] ?? 'screenshots';
 const wanted = process.argv.slice(3);
 mkdirSync(folder, { recursive: true });
-const server = await serveGame(0);
+const server = await serveGame(0, process.env.KEEN_GAME && resolve(process.env.KEEN_GAME));
 const address = `http://127.0.0.1:${server.address().port}/`;
 await Promise.all(SCENES.filter(({ name }) => wanted.length === 0 || wanted.some((part) => name.includes(part))).map((scene) => photograph(scene, address, folder)));
 server.close();

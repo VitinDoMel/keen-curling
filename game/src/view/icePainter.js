@@ -1,6 +1,6 @@
 import { SHEET_LENGTH, SHEET_START } from '../rules/sheet.js';
 import { createRandom } from '../rules/random.js';
-import { CLOSE, HEIGHT, LONG, WIDTH } from './layout.js';
+import { HEIGHT, LONG } from './layout.js';
 import { FULL_SCREEN_VERTEX_SHADER, ICE_FRAGMENT_SHADER } from './iceShader.js';
 
 const NOISE_SIZE = 256;
@@ -64,11 +64,17 @@ export class IcePainter {
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.uniform1f(uniforms.uLong, 0);
     gl.uniform2f(uniforms.uOrigin, fit.left, fit.top);
-    gl.uniform4f(uniforms.uView, camera.left, camera.top, CLOSE.pixelsPerMetre * fit.scale, canvas.height);
+    gl.uniform4f(uniforms.uView, camera.left, camera.top, camera.metre * fit.scale, canvas.height);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (camera.trayDrop < HEIGHT - LONG.y) this.paintLongView(fit, camera.trayDrop);
+  }
+
+  /** The whole sheet in the tray, painted by the same shader. */
+  paintLongView(fit, drop) {
+    const { gl, uniforms, canvas } = this;
 
     const box = {
-      x: fit.left + LONG.x * fit.scale, y: fit.top + LONG.y * fit.scale,
+      x: fit.left + LONG.x * fit.scale, y: fit.top + (LONG.y + drop) * fit.scale,
       width: LONG.width * fit.scale, height: LONG.height * fit.scale,
     };
     const scale = box.width / SHEET_LENGTH;

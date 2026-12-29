@@ -7,8 +7,7 @@ const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
 };
 
-export function serveGame(port: number): Promise<Server> {
-  const folder = resolve(import.meta.dirname, 'game');
+export function serveGame(port: number, folder = resolve(import.meta.dirname, 'game')): Promise<Server> {
   const server = createServer((request, reply) => {
     const { pathname } = new URL(request.url ?? '/', 'http://localhost');
     const file = resolve(join(folder, decodeURIComponent(pathname === '/' ? '/index.html' : pathname)));

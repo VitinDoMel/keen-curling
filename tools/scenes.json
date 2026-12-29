@@ -20,22 +20,22 @@
   ]
  },
  {
-  "name": "2-takeout",
+  "name": "2-double-takeout",
   "skips": [
    "ines",
    "otis"
   ],
-  "seed": 63,
+  "seed": 28,
   "end": 3,
-  "thrown": 11,
+  "thrown": 15,
   "aim": {
-   "broom": -0.5,
-   "reach": 22,
+   "broom": -0.85,
+   "reach": 15,
    "turn": 1
   },
   "moment": {
    "moving": 3,
-   "after": 0.14
+   "after": 0.2
   }
  },
  {
@@ -69,6 +69,6 @@
    "reach": 15,
    "turn": 1
   },
-  "moment": "count"
+  "moment": "over"
  }
 ]

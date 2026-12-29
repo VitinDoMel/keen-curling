@@ -1,7 +1,6 @@
 import { FAR_HOG, SHEET_START } from '../rules/sheet.js';
 import { forecastPath, stoneOnShot } from '../physics/forecast.js';
 import { FRESH_ICE } from '../physics/iceMemory.js';
-import { CLOSE } from './layout.js';
 import { longX, longY } from './longView.js';
 import { INK, LAMP, roundedBox, write } from './palette.js';
 import { drawGhostStone } from './stoneArt.js';
@@ -28,7 +27,7 @@ export class ShotLines {
     traceBoth(ctx, camera, read.path, { colour: '#ffffff', width: 3.5, dash: [11, 9] });
     const x = camera.toScreenX(read.stop.x);
     const y = camera.toScreenY(read.stop.y);
-    drawGhostStone(ctx, x, y, CLOSE.pixelsPerMetre, game.team);
+    drawGhostStone(ctx, x, y, camera.metre, game.team);
     if (read.hit) drawKnock(ctx, camera, read);
   }
 
@@ -38,7 +37,7 @@ export class ShotLines {
     traceBoth(ctx, camera, twin.path, { colour: '#8fd8ff', width: 3, dash: [3, 8] });
     const place = ({ stop }) => [camera.toScreenX(stop.x), camera.toScreenY(stop.y)];
     const [x, y] = place(twin);
-    drawGhostStone(ctx, x, y, CLOSE.pixelsPerMetre, game.team, 0.7);
+    drawGhostStone(ctx, x, y, camera.metre, game.team, 0.7);
     const [keenX, keenY] = place(read);
     const above = keenY < y ? -1 : 1;
     const gained = read.stop.x - twin.stop.x;
@@ -59,8 +58,8 @@ export class ShotLines {
     const sweeping = game.crew.effort > 0.1;
     traceBoth(ctx, camera, left.path, { colour: '#ffffff', width: 4, dash: [9, 10], alpha: sweeping ? 0.75 : 1 });
     traceBoth(ctx, camera, swept.path, { colour: LAMP, width: sweeping ? 6 : 3.5, alpha: sweeping ? 1 : 0.7 });
-    drawGhostStone(ctx, camera.toScreenX(left.stop.x), camera.toScreenY(left.stop.y), CLOSE.pixelsPerMetre, game.team, 0.75);
-    drawGhostStone(ctx, camera.toScreenX(swept.stop.x), camera.toScreenY(swept.stop.y), CLOSE.pixelsPerMetre, game.team);
+    drawGhostStone(ctx, camera.toScreenX(left.stop.x), camera.toScreenY(left.stop.y), camera.metre, game.team, 0.75);
+    drawGhostStone(ctx, camera.toScreenX(swept.stop.x), camera.toScreenY(swept.stop.y), camera.metre, game.team);
     const above = swept.stop.y < left.stop.y;
     const sameEnd = Math.hypot(swept.stop.x - left.stop.x, swept.stop.y - left.stop.y) < 0.3;
     this.tags.push(['SWEPT', camera.toScreenX(swept.stop.x), camera.toScreenY(swept.stop.y) + (above ? -34 : 34), LAMP, INK]);

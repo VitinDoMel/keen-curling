@@ -125,6 +125,37 @@ export function drawSkip(ctx, { x, y, coat, hat, deep, facing = Math.PI }) {
   });
 }
 
+/** A curler standing on the ice; `cheer` lifts both arms, broom and all. */
+export function drawPlayer(ctx, { x, y, facing, coat, hat, deep, cheer = 0 }) {
+  inPlace(ctx, x, y, facing, () => {
+    const reach = 0.16 + cheer * 0.24;
+    const wide = 0.22 + cheer * 0.12;
+    if (cheer > 0) limb(ctx, reach + 0.05, -wide - 0.3, reach + 0.05, wide + 0.3, 0.045, '#ffe3a3');
+    limb(ctx, 0, -0.2, reach, -wide, 0.12, deep);
+    limb(ctx, 0, 0.2, reach, wide, 0.12, deep);
+    blob(ctx, reach + 0.04, -wide, 0.06, 0.06, '#fff2d8');
+    blob(ctx, reach + 0.04, wide, 0.06, 0.06, '#fff2d8');
+    blob(ctx, 0, 0, 0.19, 0.29, coat);
+    limb(ctx, -0.08, -0.2, -0.08, 0.2, 0.05, '#fffaf0');
+    headAndHat(ctx, 0.03, hat);
+  });
+}
+
+/** Two skips face each other across the button; `apart` lets them walk in, `shake` moves the hands. */
+export function drawHandshake(ctx, apart, left, right, shake) {
+  for (const [side, colours] of [[-1, left], [1, right]]) {
+    inPlace(ctx, side * (0.46 + apart), 0, side > 0 ? Math.PI : 0, () => {
+      const hand = -side * 0.02;
+      limb(ctx, 0.02, 0.2, 0.42, hand + shake * -side, 0.13, colours.deep);
+      limb(ctx, 0, -0.2, 0.14, -0.27, 0.12, colours.deep);
+      blob(ctx, 0.44, hand + shake * -side, 0.075, 0.07, '#e8b48f');
+      blob(ctx, 0, 0, 0.21, 0.31, colours.coat);
+      limb(ctx, -0.09, -0.22, -0.09, 0.22, 0.055, '#fffaf0');
+      headAndHat(ctx, 0.04, colours.hat);
+    });
+  }
+}
+
 export function drawTargetBroom(ctx, x, y, colour) {
   drawBroom(ctx, x + 0.85, y, x, y, colour);
 }

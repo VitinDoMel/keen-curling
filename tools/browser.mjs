@@ -21,11 +21,11 @@ function findBrowser() {
   return 'chrome';
 }
 
-export async function openPage(url, { width = 1280, height = 720 } = {}) {
+export async function openPage(url, { width = 1280, height = 720, flags = [] } = {}) {
   const profile = mkdtempSync(join(tmpdir(), 'keen-'));
   const child = spawn(findBrowser(), [
     '--headless', '--remote-debugging-port=0', `--user-data-dir=${profile}`, `--window-size=${width},${height}`,
-    '--hide-scrollbars', '--mute-audio', '--enable-unsafe-swiftshader', '--no-first-run', '--autoplay-policy=no-user-gesture-required', 'about:blank',
+    '--hide-scrollbars', '--mute-audio', '--enable-unsafe-swiftshader', '--no-first-run', '--autoplay-policy=no-user-gesture-required', ...flags, 'about:blank',
   ], { stdio: ['ignore', 'ignore', 'pipe'] });
   const gone = new Promise((done) => child.once('exit', done));
   const endpoint = await new Promise((found, failed) => {

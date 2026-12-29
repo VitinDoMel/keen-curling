@@ -2,17 +2,27 @@ import { BACK_LINE, HACK, STONE_RADIUS } from '../rules/sheet.js';
 import { otherTeam } from '../rules/match.js';
 import { isMoving, speedOf } from '../physics/stone.js';
 import { Camera } from './camera.js';
+import { Ceremony } from './ceremony.js';
 import { drawKeeper, drawSkip, drawSweeper, drawTargetBroom, drawThrower } from './figures.js';
-import { Hud } from './hud.js';
+import { Hud, isCelebrating } from './hud.js';
 import { IcePainter } from './icePainter.js';
 import { Lakeside } from './lakeside.js';
-import { CLOSE, fitWindow, HEIGHT, LONG, WIDTH } from './layout.js';
+import { fitWindow, HEIGHT, LONG, WIDTH } from './layout.js';
 import { drawLongView } from './longView.js';
+import { DETAILS } from './pace.js';
 import { TEAM } from './palette.js';
 import { Scoreboard } from './scoreboard.js';
 import { ShotLines } from './shotLines.js';
 import { Snowfall } from './snowfall.js';
 import { drawStone } from './stoneArt.js';
+
+/** Gives a canvas the window's size at this many pixels to the point, and fits the design to it. */
+function fitCanvas(canvas, ratio) {
+  const width = Math.round(innerWidth * ratio);
+  const height = Math.round(innerHeight * ratio);
+  if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
+  return fitWindow(width, height);
+}
 
 const COUNT_RING = '#ffe08a';
 
@@ -29,21 +39,26 @@ export class GameView {
     this.lines = new ShotLines();
     this.hud = new Hud();
     this.snow = new Snowfall();
+    this.ceremony = new Ceremony();
     this.read = 0;
     this.wantsRead = false;
     this.lost = new Map();
+    this.detail = DETAILS[0];
+    this.resize();
+  }
+
+  /** Lighter drawing for a machine that cannot keep up; see pace.js. */
+  setDetail(detail) {
+    if (detail === this.detail) return;
+    this.detail = detail;
     this.resize();
   }
 
   resize() {
-    const ratio = Math.min(2, globalThis.devicePixelRatio || 1);
-    const width = Math.round(innerWidth * ratio);
-    const height = Math.round(innerHeight * ratio);
-    for (const canvas of [this.iceCanvas, this.topCanvas]) {
-      if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
-    }
-    this.fit = fitWindow(width, height);
-    this.ratio = ratio;
+    const { pixels, ice } = this.detail;
+    this.ratio = Math.min(pixels, globalThis.devicePixelRatio || 1);
+    this.fit = fitCanvas(this.topCanvas, this.ratio);
+    this.iceFit = fitCanvas(this.iceCanvas, this.ratio * ice);
   }
 
   /** From a mouse position in the window to a place on the design canvas. */
@@ -78,7 +93,7 @@ export class GameView {
 
   draw(game, time) {
     const { ctx, camera, fit } = this;
-    this.ice.paint({ ice: game.ice, camera, fit, time, read: this.read });
+    this.ice.paint({ ice: game.ice, camera, fit: this.iceFit, time, read: this.read });
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, this.topCanvas.width, this.topCanvas.height);
     ctx.setTransform(fit.scale, 0, 0, fit.scale, fit.left, fit.top);
@@ -86,42 +101,54 @@ export class GameView {
     ctx.save();
     if (camera.shake > 0) ctx.translate(Math.sin(time * 90) * camera.shake * 3, Math.cos(time * 77) * camera.shake * 3);
     this.inMetres(() => {
-      const half = this.topCanvas.width / fit.scale / 2 / CLOSE.pixelsPerMetre;
+      const half = this.topCanvas.width / fit.scale / 2 / camera.metre;
       this.lakeside.draw(ctx, camera.x - half, camera.x + half, time);
     });
     this.lines.draw(ctx, game, camera, this.wantsRead);
     this.inMetres(() => this.drawHouseCrew(game));
     if (game.phase === 'settle' || game.phase === 'count') this.ringCounting(game, time);
-    this.inMetres(() => this.snow.drawFrost(ctx));
+    this.inMetres(() => { this.snow.drawKnockGlow(ctx); this.snow.drawFrost(ctx); });
     for (const stone of game.match.stones) drawSpeed(ctx, stone, camera);
     for (const [stone, left] of this.lost) this.placeStone(stone, left);
-    for (const stone of game.match.stones) if (!stone.out) this.placeStone(stone);
+    const lifted = isCelebrating(game) ? Math.max(0, 1 - game.phaseTime * 2) : 1;
+    for (const stone of game.match.stones) if (!stone.out) this.placeStone(stone, lifted);
     this.inMetres(() => { this.snow.drawKnocks(ctx); this.drawWorkers(game, time); });
     this.lines.drawTags(ctx);
+    if (isCelebrating(game)) this.drawCeremony(game, time);
     ctx.restore();
 
-    this.snow.drawFlakes(ctx);
+    if (this.detail.flakes) this.snow.drawFlakes(ctx);
+    ctx.save();
+    ctx.translate(0, camera.trayDrop);
     ctx.clearRect(LONG.x, LONG.y, LONG.width, LONG.height);
     drawLongView(ctx, game, camera);
-    this.scoreboard.draw(ctx, game, time);
-    this.hud.draw(ctx, game, this.lines, this.read);
+    this.hud.drawSlates(ctx, game);
+    ctx.restore();
+    this.scoreboard.draw(ctx, game, time, isCelebrating(game) ? Math.min(1, game.phaseTime * 1.6) : 0);
+    this.hud.draw(ctx, game, this.lines, this.read, camera.tray);
     if (camera.blink > 0) {
       ctx.fillStyle = `rgba(214,230,250,${camera.blink * 0.7})`;
       ctx.fillRect(-WIDTH, 152, WIDTH * 3, HEIGHT - 280);
     }
   }
 
+  drawCeremony(game, time) {
+    const colours = [this.uniform(game, 0), this.uniform(game, 1)];
+    this.inMetres(() => this.ceremony.drawRinks(this.ctx, game, colours, time));
+    this.ceremony.drawPaper(this.ctx, game);
+  }
+
   inMetres(draw) {
     const { ctx, camera } = this;
     ctx.save();
     ctx.translate(camera.toScreenX(0), camera.toScreenY(0));
-    ctx.scale(CLOSE.pixelsPerMetre, CLOSE.pixelsPerMetre);
+    ctx.scale(camera.metre, camera.metre);
     draw();
     ctx.restore();
   }
 
   placeStone(stone, alpha = 1) {
-    drawStone(this.ctx, stone, this.camera.toScreenX(stone.x), this.camera.toScreenY(stone.y), CLOSE.pixelsPerMetre, { alpha });
+    drawStone(this.ctx, stone, this.camera.toScreenX(stone.x), this.camera.toScreenY(stone.y), this.camera.metre, { alpha });
   }
 
   uniform(game, team) {
@@ -132,7 +159,7 @@ export class GameView {
 
   /** The skip with the broom down, and the other skip waiting at the back. */
   drawHouseCrew(game) {
-    if (game.phase === 'over' || game.phase === 'repebble') return;
+    if (isCelebrating(game) || game.phase === 'repebble') return;
     const mine = this.uniform(game, game.team);
     const aiming = game.phase === 'aim' || game.phase === 'think';
     const broom = aiming ? game.aim.broom : game.shot?.broom ?? 0;
@@ -165,7 +192,7 @@ export class GameView {
     const { ctx, camera } = this;
     for (const stone of standing.counting) {
       ctx.beginPath();
-      ctx.arc(camera.toScreenX(stone.x), camera.toScreenY(stone.y), 24 + Math.sin(time * 6) * 2, 0, Math.PI * 2);
+      ctx.arc(camera.toScreenX(stone.x), camera.toScreenY(stone.y), camera.metre * 0.23 + Math.sin(time * 6) * 2, 0, Math.PI * 2);
       ctx.lineWidth = 5;
       ctx.strokeStyle = COUNT_RING;
       ctx.stroke();
@@ -173,23 +200,39 @@ export class GameView {
   }
 }
 
-/** A streak behind a stone that is really moving, as long as it is fast. */
+/** What a fast stone leaves in the eye: a wake in its rink's colour, and three bright lines. */
 function drawSpeed(ctx, stone, camera) {
   const speed = speedOf(stone);
   if (stone.inHand || speed < 0.3) return;
-  const x = camera.toScreenX(stone.x);
-  const y = camera.toScreenY(stone.y);
-  const metre = CLOSE.pixelsPerMetre;
-  const reach = Math.min(1.7, 0.25 + speed * 0.75) * metre;
-  const ux = stone.vx / speed;
-  const uy = stone.vy / speed;
-  const fade = ctx.createLinearGradient(x, y, x - ux * reach, y - uy * reach);
-  fade.addColorStop(0, `rgba(255,255,255,${Math.min(0.85, 0.2 + speed * 0.5)})`);
-  fade.addColorStop(1, 'rgba(255,255,255,0)');
+  const { metre } = camera;
+  const reach = Math.min(2.1, 0.35 + speed) * metre;
+  const wide = metre * STONE_RADIUS;
+  const strength = Math.min(1, 0.25 + speed * 0.6);
+  ctx.save();
+  ctx.translate(camera.toScreenX(stone.x), camera.toScreenY(stone.y));
+  ctx.rotate(Math.atan2(stone.vy, stone.vx));
+  const wake = ctx.createLinearGradient(0, 0, -reach, 0);
+  wake.addColorStop(0, TEAM[stone.team].main);
+  wake.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.globalAlpha = strength * 0.6;
+  ctx.fillStyle = wake;
   ctx.beginPath();
-  ctx.moveTo(x - uy * metre * STONE_RADIUS, y + ux * metre * STONE_RADIUS);
-  ctx.lineTo(x - ux * reach, y - uy * reach);
-  ctx.lineTo(x + uy * metre * STONE_RADIUS, y - ux * metre * STONE_RADIUS);
-  ctx.fillStyle = fade;
+  ctx.moveTo(0, -wide);
+  ctx.quadraticCurveTo(-reach * 0.6, -wide * 0.8, -reach, 0);
+  ctx.quadraticCurveTo(-reach * 0.6, wide * 0.8, 0, wide);
   ctx.fill();
+  ctx.globalAlpha = strength;
+  ctx.lineCap = 'round';
+  ctx.lineWidth = metre * 0.028;
+  const bright = ctx.createLinearGradient(-wide, 0, -reach * 1.1, 0);
+  bright.addColorStop(0, '#ffffff');
+  bright.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.strokeStyle = bright;
+  for (const [y, length] of [[-0.78, 0.8], [0, 1.1], [0.78, 0.7]]) {
+    ctx.beginPath();
+    ctx.moveTo(-wide * 0.8, y * wide);
+    ctx.lineTo(-reach * length, y * wide);
+    ctx.stroke();
+  }
+  ctx.restore();
 }

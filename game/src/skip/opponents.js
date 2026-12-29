@@ -23,11 +23,14 @@ export const OPPONENTS = [
   },
 ];
 
-/** How cleanly a rink throws: spread in weight (metres of run) and in line (metres at the tee). */
+/**
+ * How cleanly a rink throws: spread in weight (metres of run) and in line (metres at the tee).
+ * `misjudges` is how far off its skip can be about a shot, as a chance of winning the match.
+ */
 export const LEVELS = [
-  { id: 'friendly', name: 'Friendly', weightSpread: 1.15, lineSpread: 0.17, rehearsals: 2, sweepsWell: 0.4, handSway: 0.55 },
-  { id: 'club', name: 'Club', weightSpread: 0.62, lineSpread: 0.09, rehearsals: 4, sweepsWell: 0.8, handSway: 1 },
-  { id: 'champion', name: 'Champion', weightSpread: 0.32, lineSpread: 0.045, rehearsals: 6, sweepsWell: 1, handSway: 1.25 },
+  { id: 'friendly', name: 'Friendly', weightSpread: 1.6, lineSpread: 0.24, misjudges: 0.14, looksAhead: false, rehearsals: 1, sweepsWell: 0.3, handSway: 0.55 },
+  { id: 'club', name: 'Club', weightSpread: 0.7, lineSpread: 0.1, misjudges: 0.035, looksAhead: true, rehearsals: 4, sweepsWell: 0.8, handSway: 1 },
+  { id: 'champion', name: 'Champion', weightSpread: 0.26, lineSpread: 0.036, misjudges: 0, looksAhead: true, rehearsals: 6, sweepsWell: 1, handSway: 1.25 },
 ];
 
 export const findOpponent = (id) => OPPONENTS.find((skip) => skip.id === id) ?? OPPONENTS[0];

@@ -129,6 +129,28 @@ async function wholeGames() {
   });
 }
 
-await Promise.all([keyboardOnly(), mouseOnly(), wholeGames()]);
+/** The day's stone: a miss can be tried again on the same ice, and the book keeps the count. */
+async function lastStone() {
+  await withPage(async (page) => {
+    const throwIt = (aim) => page.evaluate(`(async () => {
+      const { game } = keen;
+      Object.assign(game.aim, ${JSON.stringify(aim)});
+      game.startSlide(game.aim, 0);
+      for (let i = 0; i < 60 * 60 && game.phase !== 'over'; i++) { if (game.phase === 'slide' && game.slide.time >= 1.1) game.letGo(); keen.tick(1 / 60); }
+      return { phase: game.phase, made: game.made };
+    })()`);
+    await page.evaluate('[...keen.menus.root.querySelectorAll("button")].find((button) => button.textContent.startsWith("Today")).click()');
+    const laid = await page.evaluate('JSON.stringify([keen.game.phase, keen.game.match.stones.map(({ x, y }) => [x, y])])');
+    check('the day opens on its last stone', laid.startsWith('["aim"'));
+    const missed = await throwIt({ reach: -5.6 });
+    check('a stone thrown short misses', missed.phase === 'over' && missed.made === false, JSON.stringify(missed));
+    await page.until('keen.menus.name === "lastStone"');
+    await page.evaluate('keen.menus.root.querySelector("button.main").click()');
+    check('another try lies exactly the same', laid === await page.evaluate('JSON.stringify([keen.game.phase, keen.game.match.stones.map(({ x, y }) => [x, y])])'));
+    check('the book remembers the try', await page.evaluate('JSON.parse(localStorage.getItem("keen-settings")).book.tries === 1'));
+  });
+}
+
+await Promise.all([keyboardOnly(), mouseOnly(), wholeGames(), lastStone()]);
 server.close();
 server.closeAllConnections();

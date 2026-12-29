@@ -4,10 +4,11 @@ import { photographStones, removedProtectedGuard } from '../rules/freeGuardZone.
 import { countEnd } from '../rules/scoring.js';
 import { STONE_RADIUS } from '../rules/sheet.js';
 import { valuePosition } from './positionValue.js';
-import { BOTH_TURNS, callsWorthTrying, planShot } from './shotBook.js';
+import { BOTH_TURNS, callsWorthTrying, LATE, planShot, sweepForGaps } from './shotBook.js';
 
 const SHORTLIST = 9;
 const TRUST_IN_REPLY = 0.6;
+const CROWDED = 4;
 
 /**
  * Chooses a shot. A generator, so the thinking can be spread over frames: it yields while it
@@ -30,17 +31,27 @@ export function* chooseShot({ match, ice, opponent, level, random }) {
       yield;
     }
   }
+  if (level.looksAhead && match.stonesLeft <= LATE && stones.length >= CROWDED) {
+    for (const plan of sweepForGaps(stones, believed)) {
+      plans.push({ ...plan, value: judge(plan) + styleBonus(plan.call, opponent.style, left) });
+      yield;
+    }
+  }
   plans.sort((a, b) => b.value - a.value);
 
   const shortlist = pickShortlist(plans);
   for (const plan of shortlist) {
-    let sum = plan.value;
-    for (let i = 0; i < level.rehearsals; i++) {
+    // With no answer to fear, the time goes into how the shot fails, not how it looks on paper.
+    const rehearsals = left === 0 ? level.rehearsals * 3 : level.rehearsals;
+    const onPaper = left === 0 ? 0 : 1;
+    let sum = plan.value * onPaper;
+    for (let i = 0; i < rehearsals; i++) {
       sum += judge(shakeHands(plan, level, random)) + styleBonus(plan.call, opponent.style, left);
       yield;
     }
-    plan.value = sum / (level.rehearsals + 1);
-    if (left === 0) continue;
+    plan.value = sum / (rehearsals + onPaper);
+    plan.value += random.gauss(level.misjudges);
+    if (left === 0 || !level.looksAhead) continue;
     const { position } = forecastPosition(plan, team, stones, believed);
     const reply = yield* bestReply(position.filter((stone) => !stone.out), { match, team, ice: believed, left, level });
     plan.value += (1 - reply - plan.value) * TRUST_IN_REPLY + styleBonus(plan.call, opponent.style, left);

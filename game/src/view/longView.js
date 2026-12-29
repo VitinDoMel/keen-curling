@@ -1,5 +1,5 @@
 import { SHEET_LENGTH, SHEET_START } from '../rules/sheet.js';
-import { CLOSE, LONG, WIDTH } from './layout.js';
+import { LONG, WIDTH } from './layout.js';
 import { roundedBox, TEAM } from './palette.js';
 import { drawStone } from './stoneArt.js';
 
@@ -12,7 +12,7 @@ export function drawLongView(ctx, game, camera) {
   ctx.save();
   roundedBox(ctx, LONG.x, LONG.y, LONG.width, LONG.height, 4);
   ctx.clip();
-  const half = WIDTH / 2 / CLOSE.pixelsPerMetre;
+  const half = WIDTH / 2 / camera.metre;
   ctx.fillStyle = 'rgba(8,16,44,.30)';
   ctx.fillRect(LONG.x, LONG.y, longX(camera.x - half) - LONG.x, LONG.height);
   ctx.fillRect(longX(camera.x + half), LONG.y, LONG.width, LONG.height);

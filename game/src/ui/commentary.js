@@ -1,3 +1,4 @@
+import { speedOf } from '../physics/stone.js';
 import { distanceToTee, isInHouse } from '../rules/sheet.js';
 
 const COUNTS = ['nothing', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'];
@@ -39,6 +40,12 @@ export class Commentary {
     this.view.snow.knock(x, y, speed / 2);
     if (speed > 1) this.view.camera.shake = Math.min(1, speed / 2.6);
     this.view.lakeside.cheer(speed * 0.25);
+    const { delivered, match } = game;
+    const flying = match.stones.filter((stone) => stone.team !== delivered.team && speedOf(stone) > 0.35).length;
+    if (flying === 2 && this.doubleOn !== delivered) {
+      this.doubleOn = delivered;
+      this.say('Two with one stone!', '', 1.6, delivered.team);
+    }
   }
 
   settle(game, { ruling }) {
@@ -82,12 +89,14 @@ export class Commentary {
     } else this.say('Once more', game.lesson.goal, 1.7, null);
   }
 
-  whatNext({ match, teamNames }) {
+  whatNext({ match, teamNames, isChallenge, goal }) {
+    if (isChallenge) return match.lead(0) > 0 ? 'and that wins the match' : goal;
     if (match.winner === null) return `The hammer goes to ${teamNames[match.hammer].replace(/^You$/, 'you')}`;
     return `and ${teamNames[match.winner] === 'You' ? 'win' : 'wins'} the match, ${match.total(match.winner)} to ${match.total(1 - match.winner)}`;
   }
 
-  over(game, { winner }) {
+  over(game, { winner, made }) {
+    if (made === false) return;
     this.view.lakeside.cheer(1.4);
     this.sound.applause(1.6);
     this.spoken.textContent = `${game.teamNames[winner]} wins`;

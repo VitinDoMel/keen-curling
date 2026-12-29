@@ -53,32 +53,40 @@ export class Snowfall {
     }
   }
 
-  /** Drawn in metres, over the stones. */
-  drawKnocks(ctx) {
+  /** The glow under a hit, in metres; the stones are drawn on top of it. */
+  drawKnockGlow(ctx) {
     for (const { x, y, force, life } of this.knocks) {
-      const reach = (0.16 + (1 - life) * 0.5) * (0.5 + force);
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.globalAlpha = Math.min(1, life * 1.3);
-      const flash = ctx.createRadialGradient(0, 0, 0, 0, 0, reach * 1.3);
-      flash.addColorStop(0, 'rgba(255,255,240,.95)');
-      flash.addColorStop(0.4, 'rgba(255,214,120,.5)');
-      flash.addColorStop(1, 'rgba(255,190,80,0)');
-      ctx.fillStyle = flash;
-      ctx.fillRect(-reach * 1.3, -reach * 1.3, reach * 2.6, reach * 2.6);
-      ctx.strokeStyle = '#fffdf0';
-      ctx.lineCap = 'round';
-      ctx.lineWidth = 0.045;
-      for (let i = 0; i < 10; i++) {
-        const angle = (i / 10) * Math.PI * 2 + x * 7;
-        const far = reach * (i % 2 ? 1 : 1.5);
-        ctx.beginPath();
-        ctx.moveTo(Math.cos(angle) * far * 0.55, Math.sin(angle) * far * 0.55);
-        ctx.lineTo(Math.cos(angle) * far, Math.sin(angle) * far);
-        ctx.stroke();
-      }
-      ctx.restore();
+      const reach = (0.45 + (1 - life) * 0.5) * (0.5 + force);
+      const glow = ctx.createRadialGradient(x, y, 0, x, y, reach);
+      glow.addColorStop(0, `rgba(255,255,244,${life})`);
+      glow.addColorStop(0.35, `rgba(255,226,150,${life * 0.75})`);
+      glow.addColorStop(1, 'rgba(255,200,110,0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(x - reach, y - reach, reach * 2, reach * 2);
     }
+  }
+
+  /** Splinters of light where granite met granite, in metres and over the stones. */
+  drawKnocks(ctx) {
+    ctx.fillStyle = '#fffdf0';
+    for (const { x, y, force, life } of this.knocks) {
+      const reach = (0.2 + (1 - life) * 0.6) * (0.5 + force);
+      ctx.globalAlpha = Math.min(1, life * 1.4);
+      for (let i = 0; i < 12; i++) {
+        const angle = (i / 12) * Math.PI * 2 + x * 7;
+        const far = reach * (i % 2 ? 1.15 : 1.75);
+        const across = 0.03 * life;
+        const cos = Math.cos(angle);
+        const sin = Math.sin(angle);
+        ctx.beginPath();
+        ctx.moveTo(x + cos * far * 0.5, y + sin * far * 0.5);
+        ctx.lineTo(x + cos * far * 0.7 - sin * across, y + sin * far * 0.7 + cos * across);
+        ctx.lineTo(x + cos * far, y + sin * far);
+        ctx.lineTo(x + cos * far * 0.7 + sin * across, y + sin * far * 0.7 - cos * across);
+        ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
   }
 
   drawFlakes(ctx) {

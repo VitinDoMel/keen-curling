@@ -8,10 +8,16 @@ export class RinkSound {
   /** Browsers allow sound only after a key or a click. */
   wake() {
     if (this.audio) { if (this.audio.state === 'suspended') this.audio.resume(); return; }
-    const audio = new AudioContext();
+    this.open(new AudioContext());
+  }
+
+  /** Sets the rink up on a given context; tools/listen.mjs hands it one that renders to memory. */
+  open(audio) {
     this.audio = audio;
     this.master = audio.createGain();
     this.master.connect(audio.destination);
+    this.mix = softCeiling(audio);
+    this.mix.output.connect(this.master);
     this.noise = noiseBuffer(audio);
     this.rumble = this.loop('lowpass', 150, 1.2);
     this.hiss = this.loop('bandpass', 900, 0.7);
@@ -32,7 +38,7 @@ export class RinkSound {
     source.start(0, Math.random() * 1.5);
     const filter = new BiquadFilterNode(this.audio, { type, frequency, Q: q });
     const gain = new GainNode(this.audio, { gain: 0 });
-    source.connect(filter).connect(gain).connect(this.master);
+    source.connect(filter).connect(gain).connect(this.mix.input);
     return { filter, gain: gain.gain };
   }
 
@@ -55,7 +61,7 @@ export class RinkSound {
   knock(speed) {
     if (!this.audio) return;
     const force = Math.min(1, speed / 2.4);
-    for (const [frequency, level, length] of [[310, 0.5, 0.11], [742, 0.34, 0.07], [1490, 0.18, 0.045]]) {
+    for (const [frequency, level, length] of [[168, 0.42, 0.16], [310, 0.44, 0.2], [742, 0.26, 0.13], [1490, 0.14, 0.07]]) {
       this.tone(frequency * (0.97 + Math.random() * 0.06), length + force * 0.05, level * (0.15 + force), 'triangle');
     }
     this.burst(2300, 0.03, 0.55 * force);
@@ -79,7 +85,11 @@ export class RinkSound {
   /** Mittens clapping: soft, many, uneven. */
   applause(amount) {
     if (!this.audio) return;
-    for (let i = 0; i < 26 * amount; i++) this.burst(700 + Math.random() * 700, 0.035, 0.07, Math.random() * 1.4);
+    const length = 1.2 + amount * 0.6;
+    for (let i = 0; i < 70 * amount; i++) {
+      const when = Math.random() * length;
+      this.burst(650 + Math.random() * 800, 0.05, 0.34 * (1 - (when / length) * 0.7), when);
+    }
   }
 
   tone(frequency, length, level, type, delay = 0) {
@@ -90,7 +100,7 @@ export class RinkSound {
     gain.gain.setValueAtTime(0, start);
     gain.gain.linearRampToValueAtTime(level, start + 0.004);
     gain.gain.exponentialRampToValueAtTime(0.0008, start + length);
-    voice.connect(gain).connect(this.master);
+    voice.connect(gain).connect(this.mix.input);
     voice.start(start);
     voice.stop(start + length + 0.02);
   }
@@ -103,9 +113,25 @@ export class RinkSound {
     const gain = new GainNode(this.audio, { gain: level });
     gain.gain.setValueAtTime(level, start);
     gain.gain.exponentialRampToValueAtTime(0.0008, start + length);
-    source.connect(filter).connect(gain).connect(this.master);
+    source.connect(filter).connect(gain).connect(this.mix.input);
     source.start(start, Math.random(), length + 0.02);
   }
+}
+
+const HEADROOM = 5;
+
+/** Leaves quiet sounds alone and bends loud ones, so several hits at once cannot clip. */
+function softCeiling(audio) {
+  const curve = new Float32Array(4097);
+  for (let i = 0; i < curve.length; i++) {
+    const level = ((i / (curve.length - 1)) * 2 - 1) * HEADROOM;
+    const over = Math.max(0, Math.abs(level) - 0.5);
+    curve[i] = Math.sign(level) * (Math.min(Math.abs(level), 0.5) + 0.45 * Math.tanh(over / 0.45));
+  }
+  const input = new GainNode(audio, { gain: 1 / HEADROOM });
+  const output = new WaveShaperNode(audio, { curve });
+  input.connect(output);
+  return { input, output };
 }
 
 function noiseBuffer(audio) {

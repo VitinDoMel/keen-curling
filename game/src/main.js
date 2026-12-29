@@ -1,12 +1,15 @@
 import { speedOf } from './physics/stone.js';
 import { DrillFlow } from './play/drills.js';
+import { dayName, LastStoneFlow } from './play/lastStone.js';
 import { TurnFlow } from './play/turnFlow.js';
 import { RinkSound } from './sound/rinkSound.js';
+import { writeInBook } from './ui/book.js';
 import { Commentary } from './ui/commentary.js';
 import { Menus } from './ui/menus.js';
 import { PlayerInput } from './ui/playerInput.js';
 import { loadSettings, saveSettings } from './ui/settings.js';
 import { GameView } from './view/gameView.js';
+import { DETAILS, Pace } from './view/pace.js';
 
 const LONGEST_FRAME = 0.05;
 
@@ -27,6 +30,8 @@ class Rink {
     addEventListener('resize', () => this.view.resize());
     for (const gesture of ['pointerdown', 'keydown']) addEventListener(gesture, () => this.sound.wake());
     addEventListener('blur', () => this.pauseIfPlaying());
+    this.pace = new Pace();
+    this.chooseDetail();
     this.goHome();
     this.lastFrame = performance.now();
     this.frame = this.frame.bind(this);
@@ -42,7 +47,7 @@ class Rink {
   start(options) {
     const seed = options.seed ?? Math.floor(Math.random() * 1e9);
     this.playing = options;
-    const Flow = options.lessons || options.practice ? DrillFlow : TurnFlow;
+    const Flow = options.day ? LastStoneFlow : options.lessons || options.practice ? DrillFlow : TurnFlow;
     const game = new Flow({ hammer: seed % 2, showRead: this.settings.showRead, ...options, seed },
       (kind, news) => { this.commentary.hear(game, kind, news); this.hear(game, kind, news); });
     this.game = game;
@@ -54,9 +59,15 @@ class Rink {
     if (kind === 'learned') { this.settings.learned = true; saveSettings(this.settings); this.goHome(); }
     if (kind !== 'over') return;
     if (game.options.players === 0) { this.start(this.playing); return; }
+    if (game.isChallenge && !news.conceded) {
+      this.settings.book = writeInBook(this.settings.book, game.options.day, news.made);
+      saveSettings(this.settings);
+    }
     setTimeout(() => {
-      if (this.game === game) this.menus.open('result', { match: game.match, names: game.teamNames, ...news });
-    }, news.conceded ? 0 : 1200);
+      if (this.game !== game) return;
+      if (game.isChallenge && !news.conceded) this.menus.open('lastStone', { made: news.made, need: game.need, tie: game.match.lead(0) === 0, book: this.settings.book });
+      else this.menus.open('result', { match: game.match, names: game.teamNames, ...news });
+    }, game.isChallenge && !news.made ? 1200 : 3200);
   }
 
   play(options) {
@@ -69,6 +80,7 @@ class Rink {
     return {
       play: (options) => this.play(options),
       learn: () => this.play({ lessons: true, level: 'friendly' }),
+      lastStone: () => this.play({ day: dayName() }),
       practice: () => this.play({ practice: true }),
       resume: () => this.menus.close(),
       restart: () => { this.menus.close(); this.start({ ...this.playing, seed: undefined }); },
@@ -77,6 +89,7 @@ class Rink {
       settingsChanged: () => {
         saveSettings(this.settings);
         this.sound.applyVolume();
+        this.chooseDetail();
         this.game.options.showRead = this.settings.showRead;
       },
     };
@@ -92,7 +105,7 @@ class Rink {
   }
 
   openPause() {
-    const isMatch = !this.playing.practice && !this.playing.lessons;
+    const isMatch = !this.playing.practice && !this.playing.lessons && !this.playing.day;
     this.menus.open('pause', { match: isMatch ? this.game.match : null });
   }
 
@@ -108,7 +121,11 @@ class Rink {
     }
   }
 
+  /** Full drawing, unless the player wants it light or the machine needs it. */
+  chooseDetail() { this.view.setDetail(this.settings.light ? DETAILS.at(-1) : DETAILS[this.pace.step]); }
+
   frame(now) {
+    if (this.pace.note(now - this.lastFrame)) this.chooseDetail();
     const seconds = Math.min(LONGEST_FRAME, (now - this.lastFrame) / 1000);
     this.lastFrame = now;
     this.tick(seconds);
@@ -123,8 +140,8 @@ class Rink {
     if (!paused) {
       this.input.update(seconds);
       this.game.update(seconds, watching ? {} : this.input.hands);
-      this.view.update(this.game, seconds);
     }
+    if (!paused || this.menus.name === 'result') this.view.update(this.game, seconds);
     const { game } = this;
     this.sound.follow({
       speed: game.phase === 'run' ? Math.max(...game.match.stones.map(speedOf)) : game.phase === 'slide' ? 1 : 0,

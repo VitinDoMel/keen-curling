@@ -1,13 +1,21 @@
 // Plays whole matches between two skips without a browser, for balance and for tests.
 import { IceMemory } from '../game/src/physics/iceMemory.js';
-import { release } from '../game/src/physics/delivery.js';
 import { shakeHands, chooseShotNow } from '../game/src/skip/skipBrain.js';
 import { shouldSweep } from '../game/src/skip/sweepCaller.js';
 import { SweepCrew } from '../game/src/play/sweeping.js';
+import { playDelivery } from '../game/src/play/replay.js';
 import { IceRun } from '../game/src/play/iceRun.js';
 import { Match } from '../game/src/rules/match.js';
 import { createRandom } from '../game/src/rules/random.js';
 import { findLevel, findOpponent } from '../game/src/skip/opponents.js';
+
+/** From a yes or no every quarter second to the times the brushes went down and came up. */
+function turnsOfTheBrush(words) {
+  const turns = [];
+  words.forEach((down, i) => { if (Boolean(words[i - 1]) !== down) turns.push(i); });
+  if (turns.length % 2) turns.push(words.length);
+  return turns;
+}
 
 export function playMatch({ seed = 1, ends = 4, stonesPerTeam = 8, skips = ['ines', 'fen'], level = 'club', onCall = () => {}, onDelivery = () => {}, onEnd = () => {} } = {}) {
   const random = createRandom(seed);
@@ -21,20 +29,13 @@ export function playMatch({ seed = 1, ends = 4, stonesPerTeam = 8, skips = ['ine
       const team = match.throwingTeam;
       const shot = chooseShotNow({ match, ice, opponent: findOpponent(skips[team]), level: levels[team], random });
       if (onCall({ match, ice, shot, team, crew: crews[team] }) === 'stop') return { match, ice, shot };
-      const stone = match.beginDelivery();
-      release(stone, shakeHands(shot, levels[team], random));
-      run.start(stone);
-      const crew = crews[team];
-      crew.restBetweenStones();
-      let hurry = false;
-      let moving = true;
-      for (let tick = 0; moving; tick++) {
-        if (tick % 15 === 0) hurry = run.canSweep() && shouldSweep(stone, shot.call, ice);
-        crew.update(hurry, 1 / 60);
-        moving = run.advance(2.2 / 60, crew.effort);
-      }
-      const ruling = match.completeDelivery();
-      onDelivery({ match, ice, shot, stone, ruling, team, crew });
+      const thrown = shakeHands(shot, levels[team], random);
+      const words = [];
+      const { stone, ruling } = playDelivery({ match, run, crew: crews[team] }, thrown, (word, moving) => {
+        words[word] = run.canSweep() && shouldSweep(moving, shot.call, ice);
+        return words[word];
+      });
+      onDelivery({ match, ice, shot, thrown, swept: turnsOfTheBrush(words), stone, ruling, team, crew: crews[team] });
     }
     const count = match.completeEnd();
     onEnd({ match, ice, count });

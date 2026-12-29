@@ -4,6 +4,8 @@ import { IN_TURN, weightName } from '../physics/delivery.js';
 import { CLOSE, LEFT_TAG, RIGHT_TAG, WIDTH } from './layout.js';
 import { CHALK, INK, LAMP, PAPER, roundedBox, SANS, SERIF, TEAM, write } from './palette.js';
 
+const RIBBON_LOW = 474;
+
 /** Everything written over the picture that is not the scoreboard. */
 export class Hud {
   constructor() {
@@ -22,14 +24,25 @@ export class Hud {
     if (this.message && this.toastTime > this.message.seconds) this.message = null;
   }
 
-  draw(ctx, game, lines, reading) {
+  /** The two slates beside the long view: the shot called, and the sweepers' breath. */
+  drawSlates(ctx, game) {
     drawShotTag(ctx, game);
     drawBreathTag(ctx, game);
+  }
+
+  /** With the tray away for a close look, the ribbon hangs low so it covers no stones. */
+  draw(ctx, game, lines, reading, tray = 1) {
     drawSkipsCall(ctx, game, lines);
     if (game.phase === 'slide' && game.isHumanTurn) drawReleaseGauge(ctx, game.slide);
     if (reading > 0.3) drawKeenLegend(ctx, reading);
     if (game.lesson) drawCoach(ctx, game.lesson);
-    if (this.message) drawRibbon(ctx, this.message, this.toastTime);
+    if (isCelebrating(game)) drawResult(ctx, game);
+    else if (this.message) {
+      ctx.save();
+      ctx.translate(0, (1 - tray) * RIBBON_LOW);
+      drawRibbon(ctx, this.message, this.toastTime);
+      ctx.restore();
+    }
   }
 }
 
@@ -136,6 +149,7 @@ function callFor(game, lines) {
     const need = lead < 0 ? `down ${-lead}` : lead > 0 ? `up ${lead}` : 'all square';
     const lying = countEnd(match.stones.filter((stone) => stone !== game.delivered));
     const lies = lying.team === null ? 'nothing in the house' : `${TEAM[lying.team].name.toLowerCase()} lies ${lying.points}`;
+    if (game.isChallenge) return { text: `One stone, ${need}, ${lies}. ${game.goal}`, colour: '#ffe2a0' };
     return { text: `Hammer, last stone: ${names[team] === 'You' ? 'you are' : `${names[team]} is`} ${need}, ${lies}`, colour: '#ffe2a0' };
   }
   if (game.phase === 'think') {
@@ -184,6 +198,22 @@ function drawReleaseGauge(ctx, slide) {
   ctx.fillStyle = '#fff';
   ctx.fill();
   ctx.fillRect(x - 2, y - 7, 4, 28);
+}
+
+/** Everybody comes out on the ice after a match; a missed challenge just ends. */
+export const isCelebrating = (game) => game.phase === 'over' && game.match.winner !== null && !(game.isChallenge && !game.made);
+
+/** Who won, on the ribbon, for as long as the ceremony lasts. */
+function drawResult(ctx, { match, teamNames, phaseTime }) {
+  const { winner } = match;
+  const name = teamNames[winner];
+  const verb = name === 'You' ? 'win' : 'wins';
+  const ahead = match.lead(winner) > 0;
+  const title = ahead ? `${name} ${verb} ${match.total(winner)} to ${match.total(1 - winner)}` : `${name} ${verb} by a handshake`;
+  ctx.save();
+  ctx.translate(0, 382);
+  drawRibbon(ctx, { title, note: '', seconds: Infinity, team: winner }, Math.max(0, phaseTime - 0.5));
+  ctx.restore();
 }
 
 /** What the colours mean while reading the ice. */

@@ -74,22 +74,29 @@ vec3 paintedIce(vec2 p, float edge, float lamps) {
 vec3 rememberKeen(vec3 ice, vec2 p, vec2 at) {
   vec2 spot = texture(uKeen, at).rg;
   float keen = spot.r;
-  float halo = textureLod(uKeen, at, 3.2).r * 0.6 + textureLod(uKeen, at, 4.4).r * 0.6;
   float pebble = grain(p * vec2(1.9, 1.9)) * 0.6 + grain(p * vec2(3.7, 3.7) + 0.5) * 0.4;
   ice += (pebble - 0.5) * 0.13 * (1.0 - keen) * (1.0 - uLong);
   ice += vec3(0.75, 0.85, 1.0) * smoothstep(0.73, 0.86, pebble) * 0.30 * (1.0 - keen) * (1.0 - uLong);
 
-  float shimmer = 0.82 + 0.32 * soft(vec2(p.x * 0.11 + uTime * 0.012, p.y * 0.05 - uTime * 0.02));
-  // Brush strokes: bristle lines laid across the path, leaning one way and then the other.
-  float lean = sin(p.x * 13.0 + soft(p * 0.7) * 5.0);
-  float bristle = grain(vec2(p.x * 0.42 + p.y * 0.20 * sign(lean), p.y * 0.012 + floor(p.x * 4.1) * 0.13));
-  float scrub = smoothstep(0.06, 0.4, spot.g) * smoothstep(0.35, 0.75, bristle) * (0.55 + 0.45 * abs(lean)) * (1.0 - uLong);
-  float low = smoothstep(0.03, 0.34, keen);
-  float high = smoothstep(0.26, 0.88, keen);
-  ice = mix(ice, ice * vec3(1.02, 0.80, 0.50) + AMBER * 0.20, clamp(halo * 1.2, 0.0, 0.75));
-  ice = mix(ice, AMBER * (0.86 + 0.2 * shimmer), low * 0.80);
-  ice = mix(ice, LAMPLIGHT * shimmer * 1.06, high * 0.93);
-  ice = mix(ice, vec3(1.0, 0.97, 0.84), scrub * 0.46);
+  // The groove has a lit lip and a shaded one, which is what makes it read as glass and not paint.
+  vec2 across = vec2(0.0, 0.012);
+  float slope = textureLod(uKeen, at + across, 0.0).r - textureLod(uKeen, at - across, 0.0).r;
+  float shine = smoothstep(0.03, 0.30, keen);
+  float glass = smoothstep(0.22, 0.85, keen);
+  // Reflections lie along the lane, long and thin, and slide slowly as the watcher breathes.
+  float streak = soft(vec2(p.x * 0.035 + uTime * 0.004, p.y * 1.15)) * 0.6 + soft(vec2(p.x * 0.09 - uTime * 0.003, p.y * 2.3 + 0.4)) * 0.4;
+  float lampNear = 0.5 + 0.5 * cos((p.x - ${float(UPPER_ROW_START)}) * 6.28318 / ${float(LANTERN_SPACING)});
+  float weave = abs(fract(p.x * 5.5 + (p.y + 0.02) * 4.0 * sign(sin(p.x * 3.7))) - 0.5) * 2.0;
+  float strokes = smoothstep(0.06, 0.35, spot.g) * smoothstep(0.62, 0.92, weave) * (1.0 - uLong);
+  vec3 sky = mix(vec3(0.62, 0.86, 0.97), vec3(0.93, 0.98, 1.0), streak);
+  vec3 gold = mix(vec3(1.0, 0.70, 0.18), vec3(1.0, 0.90, 0.56), smoothstep(0.40, 0.66, streak));
+  float inner = smoothstep(0.17, 0.46, keen);
+  ice = mix(ice, sky, shine * 0.85);
+  ice = mix(ice, gold, inner * (0.80 + 0.18 * lampNear));
+  ice = mix(ice, vec3(1.0, 0.99, 0.93), smoothstep(0.60, 0.95, keen) * smoothstep(0.42, 0.62, streak) * 0.9);
+  ice -= vec3(0.30, 0.18, 0.06) * clamp(-slope * 2.6, 0.0, 0.7);
+  ice += vec3(0.5, 0.6, 0.7) * clamp(slope * 2.0, 0.0, 0.5);
+  ice = mix(ice, vec3(1.0), strokes * 0.38);
   return ice;
 }
 
@@ -127,9 +134,9 @@ void main() {
   vec2 p = uView.xy + pixel / uView.z;
   float edge = 0.75 / uView.z;
   float lamps = lantern(p, ${float(UPPER_ROW_START)}, -1.0) + lantern(p, ${float(LOWER_ROW_START)}, 1.0);
-  float rim = abs(p.y) - HALF_WIDTH;
+  float rim = max(abs(p.y) - HALF_WIDTH, max(p.x - ${float(sheet.SHEET_END)}, ${float(sheet.SHEET_START)} - p.x));
   vec2 at = vec2((p.x - ${float(sheet.SHEET_START)}) / ${float(sheet.SHEET_LENGTH)}, (p.y + HALF_WIDTH) / (2.0 * HALF_WIDTH));
-  bool onSheet = rim < 0.0 && at.x > 0.0 && at.x < 1.0;
+  bool onSheet = rim < 0.0;
 
   vec3 seen;
   if (onSheet) {
@@ -140,7 +147,7 @@ void main() {
   } else {
     seen = snowBank(p, lamps);
     // A low plank keeps the stones off the snow.
-    float plank = smoothstep(0.085, 0.075, rim) * step(0.0, at.x) * step(at.x, 1.0);
+    float plank = smoothstep(0.085, 0.075, rim);
     float joint = smoothstep(0.012, 0.004, abs(fract(p.x / 2.3) - 0.5) * 2.3);
     vec3 wood = vec3(0.30, 0.19, 0.14) * (0.7 + 0.5 * soft(vec2(p.x * 0.4, p.y * 5.0))) * (1.0 - 0.5 * joint);
     wood += vec3(0.75, 0.42, 0.18) * lamps * 0.35;
