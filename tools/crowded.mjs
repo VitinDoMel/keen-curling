@@ -1,5 +1,5 @@
 // How well does a skip choose when the house is crowded? Takes late stones from real matches,
-// asks for a call, and throws it sixty times with that rink's own hands.
+// asks for a call, and throws it many times with that rink's own hands.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { IceMemory } from '../game/src/physics/iceMemory.js';
@@ -10,6 +10,7 @@ import { findLevel, findOpponent } from '../game/src/skip/opponents.js';
 import { valuePosition } from '../game/src/skip/positionValue.js';
 import { playMatch } from './rehearse.mjs';
 
+const THROWS = 120;
 const KEPT = 'tmp/crowded.json';
 const pack = (layer) => Buffer.from(layer.buffer).toString('base64');
 const unpack = (text) => new Float32Array(new Uint8Array(Buffer.from(text, 'base64')).buffer);
@@ -51,15 +52,15 @@ positions.forEach((kept, n) => {
   const random = createRandom(9000 + n);
   const untouched = valuePosition(stones, team, match, left);
   let sum = 0; let clipped = 0;
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < THROWS; i++) {
     const thrown = shakeHands(shot, level, random);
     const { position } = forecastPosition(thrown, team, stones, ice);
     const value = valuePosition(position.filter((stone) => !stone.out), team, match, left);
-    sum += value / 60;
+    sum += value / THROWS;
     const { hit } = forecastPath(stoneOnShot(thrown), ice, { others: stones, sample: 1e9 });
     if (hit?.team === team && value < untouched) clipped++;
   }
-  worth += sum; idle += untouched; ownFirst += clipped / 60;
+  worth += sum; idle += untouched; ownFirst += clipped / THROWS;
   if (sum < untouched - 0.01) regrets++;
 });
 const { length } = positions;

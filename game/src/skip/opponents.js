@@ -29,7 +29,7 @@ export const OPPONENTS = [
  */
 export const LEVELS = [
   { id: 'friendly', name: 'Friendly', weightSpread: 1.6, lineSpread: 0.24, misjudges: 0.14, looksAhead: false, rehearsals: 1, sweepsWell: 0.3, handSway: 0.55 },
-  { id: 'club', name: 'Club', weightSpread: 0.7, lineSpread: 0.1, misjudges: 0.035, looksAhead: true, rehearsals: 4, sweepsWell: 0.8, handSway: 1 },
+  { id: 'club', name: 'Club', weightSpread: 0.7, lineSpread: 0.1, misjudges: 0.01, looksAhead: true, rehearsals: 4, sweepsWell: 0.8, handSway: 1 },
   { id: 'champion', name: 'Champion', weightSpread: 0.26, lineSpread: 0.036, misjudges: 0, looksAhead: true, rehearsals: 6, sweepsWell: 1, handSway: 1.25 },
 ];
 

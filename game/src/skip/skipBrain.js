@@ -1,6 +1,7 @@
 import { FRESH_ICE } from '../physics/iceMemory.js';
 import { forecastPosition } from '../physics/forecast.js';
 import { photographStones, removedProtectedGuard } from '../rules/freeGuardZone.js';
+import { createRandom } from '../rules/random.js';
 import { countEnd } from '../rules/scoring.js';
 import { STONE_RADIUS } from '../rules/sheet.js';
 import { valuePosition } from './positionValue.js';
@@ -40,13 +41,16 @@ export function* chooseShot({ match, ice, opponent, level, random }) {
   plans.sort((a, b) => b.value - a.value);
 
   const shortlist = pickShortlist(plans);
+  // Every plan is rehearsed with the same slips of the hand, so luck does not pick between them.
+  const slips = Math.floor(random.next() * 1e9);
   for (const plan of shortlist) {
     // With no answer to fear, the time goes into how the shot fails, not how it looks on paper.
-    const rehearsals = left === 0 ? level.rehearsals * 3 : level.rehearsals;
+    const rehearsals = left === 0 ? level.rehearsals * 5 : level.rehearsals;
     const onPaper = left === 0 ? 0 : 1;
     let sum = plan.value * onPaper;
+    const hand = createRandom(slips);
     for (let i = 0; i < rehearsals; i++) {
-      sum += judge(shakeHands(plan, level, random)) + styleBonus(plan.call, opponent.style, left);
+      sum += judge(shakeHands(plan, level, hand)) + styleBonus(plan.call, opponent.style, left);
       yield;
     }
     plan.value = sum / (rehearsals + onPaper);
