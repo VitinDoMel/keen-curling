@@ -1,0 +1,74 @@
+[
+ {
+  "name": "1-last-stone",
+  "seed": 123,
+  "end": 4,
+  "thrown": 15,
+  "aim": {
+   "broom": 1.8,
+   "reach": -1.95,
+   "turn": -1
+  },
+  "moment": {
+   "x": -7.35
+  },
+  "sweep": [
+   [
+    -12.5,
+    0
+   ]
+  ]
+ },
+ {
+  "name": "2-takeout",
+  "skips": [
+   "ines",
+   "otis"
+  ],
+  "seed": 63,
+  "end": 3,
+  "thrown": 11,
+  "aim": {
+   "broom": -0.5,
+   "reach": 22,
+   "turn": 1
+  },
+  "moment": {
+   "moving": 3,
+   "after": 0.14
+  }
+ },
+ {
+  "name": "3-read-the-ice",
+  "skips": [
+   "ines",
+   "otis"
+  ],
+  "seed": 45,
+  "end": 2,
+  "thrown": 13,
+  "aim": {
+   "broom": 1.4,
+   "reach": -1.5,
+   "turn": -1
+  },
+  "read": true,
+  "moment": "aim"
+ },
+ {
+  "name": "4-won-on-the-last-stone",
+  "skips": [
+   "ines",
+   "otis"
+  ],
+  "seed": 23,
+  "end": 4,
+  "thrown": 15,
+  "aim": {
+   "broom": -0.85,
+   "reach": 15,
+   "turn": 1
+  },
+  "moment": "count"
+ }
+]
