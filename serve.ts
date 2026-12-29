@@ -22,7 +22,7 @@ export function serveGame(port: number): Promise<Server> {
   return new Promise((ready) => server.listen(port, '127.0.0.1', () => ready(server)));
 }
 
-if (import.meta.main) {
+if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
   const port = Number(process.argv[2]) || 8080;
   await serveGame(port);
   console.log(`KEEN is on http://localhost:${port}`);
